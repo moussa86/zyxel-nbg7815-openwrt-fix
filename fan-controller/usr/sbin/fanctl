@@ -1,0 +1,103 @@
+#!/bin/sh
+
+GPIO=533
+
+gpio_init() {
+    if [ ! -d "/sys/class/gpio/gpio${GPIO}" ]; then
+        echo "${GPIO}" > /sys/class/gpio/export 2>/dev/null
+    fi
+    if [ "$(cat /sys/class/gpio/gpio${GPIO}/direction 2>/dev/null)" != "out" ]; then
+        echo out > /sys/class/gpio/gpio${GPIO}/direction 2>/dev/null
+    fi
+}
+
+fan_on() {
+    gpio_init
+    echo 1 > "/sys/class/gpio/gpio${GPIO}/value"
+}
+
+fan_off() {
+    gpio_init
+    echo 0 > "/sys/class/gpio/gpio${GPIO}/value"
+}
+
+fan_state() {
+    gpio_init
+    val=$(cat "/sys/class/gpio/gpio${GPIO}/value" 2>/dev/null)
+    if [ "$val" = "1" ]; then
+        echo "ON"
+    else
+        echo "OFF"
+    fi
+}
+
+get_max_temp() {
+    max=0
+    for tz in /sys/class/thermal/thermal_zone*/temp; do
+        if [ -f "$tz" ]; then
+            t=$(cat "$tz" 2>/dev/null)
+            if [ -n "$t" ] && [ "$t" -gt "$max" ]; then
+                max=$t
+            fi
+        fi
+    done
+    for hm in /sys/class/hwmon/hwmon*/temp*_input; do
+        if [ -f "$hm" ]; then
+            t=$(cat "$hm" 2>/dev/null)
+            if [ -n "$t" ] && [ "$t" -gt "$max" ]; then
+                max=$t
+            fi
+        fi
+    done
+    echo "$max"
+}
+
+status() {
+    echo "Fan State: $(fan_state)"
+    echo "--- Thermal Sensors ---"
+    for tz in /sys/class/thermal/thermal_zone*; do
+        if [ -d "$tz" ]; then
+            type=$(cat "$tz/type" 2>/dev/null)
+            temp=$(cat "$tz/temp" 2>/dev/null)
+            c=$((temp / 1000))
+            echo "  ${type} = ${c}°C (${temp} mC)"
+        fi
+    done
+    for hm in /sys/class/hwmon/hwmon*; do
+        if [ -d "$hm" ]; then
+            name=$(cat "$hm/name" 2>/dev/null)
+            for ti in "$hm"/temp*_input; do
+                if [ -f "$ti" ]; then
+                    temp=$(cat "$ti" 2>/dev/null)
+                    c=$((temp / 1000))
+                    base=$(basename "$ti")
+                    echo "  hwmon (${name} ${base}) = ${c}°C (${temp} mC)"
+                fi
+            done
+        fi
+    done
+    max=$(get_max_temp)
+    max_c=$((max / 1000))
+    echo "Max Current Temperature = ${max_c}°C"
+}
+
+case "$1" in
+    on)
+        fan_on
+        echo "Fan turned ON"
+        ;;
+    off)
+        fan_off
+        echo "Fan turned OFF"
+        ;;
+    status)
+        status
+        ;;
+    get_max_temp)
+        get_max_temp
+        ;;
+    *)
+        echo "Usage: $0 {on|off|status|get_max_temp}"
+        exit 1
+        ;;
+esac

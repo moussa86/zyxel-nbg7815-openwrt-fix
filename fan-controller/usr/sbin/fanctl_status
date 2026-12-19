@@ -1,0 +1,77 @@
+#!/bin/sh
+
+GPIO=533
+
+if [ ! -d "/sys/class/gpio/gpio${GPIO}" ]; then
+    echo "${GPIO}" > /sys/class/gpio/export 2>/dev/null
+fi
+
+val=$(cat "/sys/class/gpio/gpio${GPIO}/value" 2>/dev/null)
+if [ "$val" = "1" ]; then
+    fan_state="ON"
+else
+    fan_state="OFF"
+fi
+
+. /lib/functions.sh
+config_load fanctl 2>/dev/null
+config_get enabled general enabled 1
+config_get profile general profile 'medium'
+config_get mode general mode 'auto'
+config_get temp_on general temp_on 65000
+config_get temp_off general temp_off 55000
+
+max_temp=0
+sensors_json=""
+first=1
+
+add_sensor() {
+    name="$1"
+    temp="$2"
+    if [ -n "$temp" ] && [ "$temp" -gt 0 ] 2>/dev/null; then
+        c=$((temp / 1000))
+        if [ "$temp" -gt "$max_temp" ]; then
+            max_temp=$temp
+        fi
+        if [ $first -eq 1 ]; then
+            sensors_json="{\"name\":\"$name\",\"temp\":$c,\"raw\":$temp}"
+            first=0
+        else
+            sensors_json="$sensors_json,{\"name\":\"$name\",\"temp\":$c,\"raw\":$temp}"
+        fi
+    fi
+}
+
+for tz in /sys/class/thermal/thermal_zone*; do
+    if [ -d "$tz" ]; then
+        tname=$(cat "$tz/type" 2>/dev/null)
+        ttemp=$(cat "$tz/temp" 2>/dev/null)
+        case "$tname" in
+            cpu0-thermal) add_sensor "CPU Core 0" "$ttemp" ;;
+            cpu1-thermal) add_sensor "CPU Core 1" "$ttemp" ;;
+            cpu2-thermal) add_sensor "CPU Core 2" "$ttemp" ;;
+            cpu3-thermal) add_sensor "CPU Core 3" "$ttemp" ;;
+            nss-top-thermal) add_sensor "NSS Accelerator" "$ttemp" ;;
+            wcss-phya0-thermal) add_sensor "Wi-Fi 5G Radio" "$ttemp" ;;
+            wcss-phyb0-thermal) add_sensor "Wi-Fi 2.4G Radio" "$ttemp" ;;
+        esac
+    fi
+done
+
+# Auto-detect AQR113C 10G PHY and TMP103 board sensors by hwmon name
+for hm in /sys/class/hwmon/hwmon*; do
+    [ -d "$hm" ] || continue
+    hname=$(cat "$hm/name" 2>/dev/null)
+    htemp=$(cat "$hm/temp1_input" 2>/dev/null)
+    case "$hname" in
+        *mdio*108*|*aqr*) add_sensor "Aquantia 10G PHY" "$htemp" ;;
+        tmp103) add_sensor "Motherboard (TMP103)" "$htemp" ;;
+    esac
+done
+
+max_c=$((max_temp / 1000))
+temp_on_c=$((temp_on / 1000))
+temp_off_c=$((temp_off / 1000))
+
+printf '{"fan_state":"%s","enabled":%s,"profile":"%s","mode":"%s","temp_on":%d,"temp_off":%d,"max_temp":%d,"sensors":[%s]}\n' \
+    "$fan_state" "$enabled" "$profile" "$mode" "$temp_on_c" "$temp_off_c" "$max_c" "$sensors_json"

@@ -1,0 +1,34 @@
+{
+	"luci-app-fancontrol": {
+		"description": "Grant access to Fan Control LuCI app",
+		"read": {
+			"ubus": {
+				"file": [ "exec", "read" ],
+				"uci": [ "get" ],
+				"rc": [ "list" ]
+			},
+			"file": {
+				"/usr/sbin/fanctl": [ "exec" ],
+				"/usr/sbin/fanctl_status": [ "exec" ],
+				"/sys/class/gpio/gpio533/value": [ "read" ]
+			},
+			"uci": [
+				"fanctl"
+			]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "set", "commit", "apply" ],
+				"rc": [ "init" ]
+			},
+			"file": {
+				"/usr/sbin/fanctl": [ "exec" ],
+				"/usr/sbin/fanctl_status": [ "exec" ]
+			},
+			"uci": [
+				"fanctl"
+			]
+		}
+	}
+}

@@ -1,0 +1,73 @@
+#!/bin/sh
+
+. /lib/functions.sh
+
+while true; do
+    config_load fanctl 2>/dev/null
+    config_get enabled general enabled 1
+    config_get profile general profile 'medium'
+    config_get mode general mode 'auto'
+    config_get temp_on general temp_on 65000
+    config_get temp_off general temp_off 55000
+    config_get interval general interval 5
+
+    if [ "$enabled" != "1" ]; then
+        /usr/sbin/fanctl off
+        sleep 15
+        continue
+    fi
+
+    # Profile overrides
+    case "$profile" in
+        fast)
+            t_on=55000
+            t_off=48000
+            p_mode="auto"
+            ;;
+        medium)
+            t_on=65000
+            t_off=55000
+            p_mode="auto"
+            ;;
+        slow)
+            t_on=75000
+            t_off=65000
+            p_mode="auto"
+            ;;
+        always_on)
+            p_mode="always_on"
+            ;;
+        always_off)
+            p_mode="always_off"
+            ;;
+        custom)
+            t_on=$temp_on
+            t_off=$temp_off
+            p_mode=$mode
+            ;;
+        *)
+            t_on=65000
+            t_off=55000
+            p_mode="auto"
+            ;;
+    esac
+
+    if [ "$p_mode" = "always_on" ]; then
+        /usr/sbin/fanctl on
+    elif [ "$p_mode" = "always_off" ]; then
+        /usr/sbin/fanctl off
+    else
+        cur_state=$(/usr/sbin/fanctl status | grep "Fan State:" | awk '{print $3}')
+        max_temp=$(/usr/sbin/fanctl get_max_temp)
+
+        if [ "$cur_state" != "ON" ] && [ -n "$max_temp" ] && [ "$max_temp" -ge "$t_on" ]; then
+            /usr/sbin/fanctl on
+            logger -t fanctld "Temperature reached $((max_temp/1000))C (>= $((t_on/1000))C). Fan turned ON."
+        elif [ "$cur_state" = "ON" ] && [ -n "$max_temp" ] && [ "$max_temp" -le "$t_off" ]; then
+            /usr/sbin/fanctl off
+            logger -t fanctld "Temperature cooled to $((max_temp/1000))C (<= $((t_off/1000))C). Fan turned OFF."
+        fi
+    fi
+
+    sleep "${interval:-5}"
+done

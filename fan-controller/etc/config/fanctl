@@ -1,0 +1,7 @@
+config fanctl 'general'
+	option enabled '1'
+	option profile 'medium'
+	option mode 'auto'
+	option temp_on '65000'
+	option temp_off '55000'
+	option interval '5'
