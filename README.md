@@ -260,6 +260,11 @@ sh /tmp/fan-controller/uninstall.sh
 
 ---
 
+## Credits
+
+- **JoeMajor (`moussa86`)** — Hardware testing, diagnostics, and project author.
+- **Gemini (Google DeepMind / Antigravity)** — Co-authored root-cause analysis, partition map fix documentation, and the GPIO fan controller & LuCI Web GUI.
+
 ## Disclaimer
 
 Modifying GPT partition tables carries a risk of data loss or soft-bricking your router. Verify every partition number and size against your own device before running `sgdisk` or `mkfs.ext4`, and always keep an off-device backup of `gpt_backup.bin`.
