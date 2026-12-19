@@ -24,7 +24,6 @@ Tested on **OpenWrt 25.12.4** (Kernel `6.12.87`, `apk` package manager), Zyxel N
   - [Profiles & CLI Usage](#profiles--cli-usage)
   - [Uninstall](#uninstall)
 - [Disclaimer](#disclaimer)
-- [License](#license)
 
 ---
 
@@ -268,7 +267,3 @@ sh /tmp/fan-controller/uninstall.sh
 ## Disclaimer
 
 Modifying GPT partition tables carries a risk of data loss or soft-bricking your router. Verify every partition number and size against your own device before running `sgdisk` or `mkfs.ext4`, and always keep an off-device backup of `gpt_backup.bin`.
-
-## License
-
-Released under the [MIT License](./LICENSE).
