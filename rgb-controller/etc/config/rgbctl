@@ -1,0 +1,5 @@
+config rgbctl 'general'
+	option enabled '1'
+	option red '0'
+	option green '128'
+	option blue '255'

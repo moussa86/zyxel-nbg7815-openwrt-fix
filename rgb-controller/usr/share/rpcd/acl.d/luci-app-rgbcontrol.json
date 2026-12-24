@@ -1,0 +1,26 @@
+{
+	"luci-app-rgbcontrol": {
+		"description": "Grant access to RGB Light Bar Control LuCI app",
+		"read": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "get" ]
+			},
+			"file": {
+				"/usr/sbin/rgbctl": [ "exec" ]
+			},
+			"uci": [ "rgbctl" ]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "set", "commit", "apply" ],
+				"rc": [ "init" ]
+			},
+			"file": {
+				"/usr/sbin/rgbctl": [ "exec" ]
+			},
+			"uci": [ "rgbctl" ]
+		}
+	}
+}

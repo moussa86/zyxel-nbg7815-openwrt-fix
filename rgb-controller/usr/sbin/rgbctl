@@ -1,0 +1,68 @@
+#!/bin/sh
+
+BUS=0
+CHIPS="0x32 0x35 0x40"
+
+init_chip() {
+    addr="$1"
+    i2cset -y "$BUS" "$addr" 0x00 0x40 >/dev/null 2>&1
+    i2cset -y "$BUS" "$addr" 0x01 0x00 >/dev/null 2>&1
+    i2cset -y "$BUS" "$addr" 0x02 0x00 >/dev/null 2>&1
+}
+
+set_rgb() {
+    r="$1"
+    g="$2"
+    b="$3"
+    # Clamp 0..255
+    [ "$r" -lt 0 ] 2>/dev/null && r=0
+    [ "$r" -gt 255 ] 2>/dev/null && r=255
+    [ "$g" -lt 0 ] 2>/dev/null && g=0
+    [ "$g" -gt 255 ] 2>/dev/null && g=255
+    [ "$b" -lt 0 ] 2>/dev/null && b=0
+    [ "$b" -gt 255 ] 2>/dev/null && b=255
+
+    for addr in $CHIPS; do
+        init_chip "$addr"
+        i2cset -y "$BUS" "$addr" 0x16 "$r" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x17 "$g" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x18 "$b" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x19 "$r" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x1a "$g" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x1b "$b" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x1c "$r" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x1d "$g" >/dev/null 2>&1
+        i2cset -y "$BUS" "$addr" 0x1e "$b" >/dev/null 2>&1
+    done
+}
+
+case "$1" in
+    off)       set_rgb 0 0 0 ;;
+    white)     set_rgb 255 255 255 ;;
+    red)       set_rgb 255 0 0 ;;
+    green)     set_rgb 0 255 0 ;;
+    blue)      set_rgb 0 0 255 ;;
+    cyan)      set_rgb 0 128 255 ;;
+    purple)    set_rgb 160 0 255 ;;
+    amber)     set_rgb 255 120 0 ;;
+    set)
+        set_rgb "${2:-0}" "${3:-0}" "${4:-0}"
+        ;;
+    apply)
+        . /lib/functions.sh
+        config_load rgbctl 2>/dev/null
+        config_get enabled general enabled 1
+        config_get r general red 0
+        config_get g general green 128
+        config_get b general blue 255
+        if [ "$enabled" = "1" ]; then
+            set_rgb "$r" "$g" "$b"
+        else
+            set_rgb 0 0 0
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {off|white|red|green|blue|cyan|purple|amber|set <R> <G> <B>|apply}"
+        exit 1
+        ;;
+esac

@@ -1,0 +1,24 @@
+{
+	"admin/status/rgb": {
+		"title": "RGB Control",
+		"order": 81,
+		"action": {
+			"type": "view",
+			"path": "status/rgb"
+		},
+		"depends": {
+			"acl": [ "luci-app-rgbcontrol" ]
+		}
+	},
+	"admin/system/rgb": {
+		"title": "RGB Control",
+		"order": 56,
+		"action": {
+			"type": "view",
+			"path": "status/rgb"
+		},
+		"depends": {
+			"acl": [ "luci-app-rgbcontrol" ]
+		}
+	}
+}

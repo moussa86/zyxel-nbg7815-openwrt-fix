@@ -4,8 +4,9 @@ A complete, tested guide and lightweight toolkit to fix two major issues on the 
 
 1. **Settings & packages wipe on every reboot** (broken `rootfs_data` GPT partition map — 8 MiB instead of 2.88 GiB).
 2. **Internal cooling fan does not run** on official OpenWrt (missing `gpio-fan` binding for **TLMM GPIO 21 / Linux GPIO 533**).
+3. **Front RGB light bar does not work properly** on official OpenWrt (missing `lp5569` driver & DTS nodes — controlled directly over `/dev/i2c-0`).
 
-Tested on **OpenWrt 25.12.4** (Kernel `6.12.87`, `apk` package manager), Zyxel NBG7815 (Qualcomm IPQ8074A, 1 GB RAM, 4 GB eMMC).
+Tested on **OpenWrt 25.12.4** & **25.12.7** (Kernels `6.12.87` / `6.12.122`, `apk` package manager), Zyxel NBG7815 (Qualcomm IPQ8074A, 1 GB RAM, 4 GB eMMC).
 
 ---
 
@@ -23,7 +24,8 @@ Tested on **OpenWrt 25.12.4** (Kernel `6.12.87`, `apk` package manager), Zyxel N
   - [Install Automatic Fan Daemon & LuCI Web GUI](#install-automatic-fan-daemon--luci-web-gui)
   - [Profiles & CLI Usage](#profiles--cli-usage)
   - [Uninstall](#uninstall)
-- [Disclaimer](#disclaimer)
+- [Part 3: Front RGB Light Bar Fix + LuCI GUI](#part-3-front-rgb-light-bar-fix--luci-gui)
+- [Credits](#credits)
 
 ---
 
@@ -255,6 +257,41 @@ fanctl off
 
 ```sh
 sh /tmp/fan-controller/uninstall.sh
+```
+
+---
+
+## Part 3: Front RGB Light Bar Fix + LuCI GUI
+
+### Why the RGB Light Bar Doesn't Work on Official OpenWrt
+
+The Zyxel NBG7815 front RGB light bar is driven by **3× Texas Instruments LP5569** 9-channel LED controllers on **`/dev/i2c-0`** (`78b6000.i2c`) at addresses **`0x32`**, **`0x35`**, and **`0x40`** (9 RGB LEDs / 27 PWM channels total).
+
+Official OpenWrt builds do not include `kmod-leds-lp5569` or Device Tree bindings for these chips (`/sys/class/leds/` only shows `mmc0::`), and the chips are left with their internal bootloader engines running (`0x01=0xA8`, `0x02=0xA8`).
+
+Because `i2c-dev` is already built into the kernel, we can control all 3 chips **directly over `/dev/i2c-0`** with **`i2c-tools`** — no custom kernel or firmware required!
+
+### Install RGB Controller & LuCI Web GUI
+
+The [`rgb-controller/`](./rgb-controller) directory includes:
+
+- **`rgbctl`** — CLI tool to stop the LP5569 bootloader engines (`0x01=0x00`, `0x02=0x00`) and set solid RGB colors via PWM registers `0x16`–`0x1E`.
+- **`/etc/init.d/rgbctl`** — Boot service (`S98rgbctl`) that restores your saved color automatically on reboot.
+- **LuCI Web Page** — Adds **Status → RGB Control** (and **System → RGB Control**) with a live color picker, quick preset buttons (**Cyan / Blue / Green / Red / Purple / Amber / White / Turn OFF**), and saved boot settings.
+
+```sh
+# From your PC
+scp -O -r ./rgb-controller root@192.168.1.1:/tmp/rgb-controller
+
+# On the router (auto-installs i2c-tools if missing)
+ssh root@192.168.1.1 "sh /tmp/rgb-controller/install.sh && rm -rf /tmp/rgb-controller"
+```
+
+### CLI Usage
+
+```sh
+rgbctl cyan            # or: white | red | green | blue | purple | amber | off
+rgbctl set 255 0 128   # custom R G B (0-255)
 ```
 
 ---
